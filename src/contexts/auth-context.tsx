@@ -2,13 +2,14 @@
 
 import type { ReactNode } from 'react';
 import { createContext, useState, useEffect, useCallback } from 'react';
-import { useRouter, useSearchParams } from 'next/navigation';
+import { useRouter } from 'next/navigation';
 import { auth } from '@/lib/firebase';
 import { PlaceHolderImages } from '@/lib/placeholder-images';
 import { 
-  isSignInWithEmailLink,
-  sendSignInLinkToEmail,
-  signInWithEmailLink 
+  createUserWithEmailAndPassword,
+  signInWithEmailAndPassword,
+  onAuthStateChanged,
+  signOut,
 } from 'firebase/auth';
 
 export type User = {
@@ -22,80 +23,69 @@ export type User = {
 interface AuthContextType {
   user: User | null;
   loading: boolean;
-  loginWithEmail: (email: string) => Promise<void>;
+  isCompletingSignIn: boolean; // Kept for compatibility, but not used in password auth
+  signUpWithEmailAndPassword: (name: string, email: string, password: string) => Promise<void>;
+  loginWithEmailAndPassword: (email: string, password: string) => Promise<void>;
   logout: () => void;
-  isCompletingSignIn: boolean;
 }
 
 export const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
-const EMAIL_FOR_SIGN_IN_KEY = 'upay-email-for-signin';
-
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
-  const [isCompletingSignIn, setIsCompletingSignIn] = useState(true);
   const router = useRouter();
-  const searchParams = useSearchParams();
 
   useEffect(() => {
-    const completeSignIn = async () => {
-      if (isSignInWithEmailLink(auth, window.location.href)) {
-        let email = window.localStorage.getItem(EMAIL_FOR_SIGN_IN_KEY);
-        if (!email) {
-          // This can happen if the user opens the link on a different device.
-          // You could prompt the user for their email here.
-          // For simplicity, we'll just show an error.
-          console.error("No email found for sign-in link.");
-          setLoading(false);
-          setIsCompletingSignIn(false);
-          return;
-        }
-
-        try {
-          await signInWithEmailLink(auth, email, window.location.href);
-          window.localStorage.removeItem(EMAIL_FOR_SIGN_IN_KEY);
-
-          const mockUser: User = {
-            uid: `mock_${Date.now()}`,
-            email: email,
-            name: 'Demo User',
-            avatarUrl:
-              PlaceHolderImages.find((img) => img.id === 'user-avatar')
-                ?.imageUrl || '',
-          };
-
-          setUser(mockUser);
-          sessionStorage.setItem('upay-user', JSON.stringify(mockUser));
-          router.replace('/dashboard');
-
-        } catch (error) {
-          console.error('Error signing in with email link', error);
+    const unsubscribe = onAuthStateChanged(auth, (firebaseUser) => {
+      if (firebaseUser) {
+        // In a real app, you'd fetch the user's name from Firestore.
+        // For now, we'll retrieve it from session storage or create a mock one.
+        const storedUser = sessionStorage.getItem('upay-user');
+        if (storedUser) {
+          const parsedUser: User = JSON.parse(storedUser);
+          // Make sure the session user matches the firebase user
+          if (parsedUser.uid === firebaseUser.uid) {
+            setUser(parsedUser);
+          } else {
+             // If not, create a new user object. This happens on new sign-ins.
+             const newUser: User = {
+                uid: firebaseUser.uid,
+                email: firebaseUser.email,
+                name: firebaseUser.displayName || 'Demo User',
+                avatarUrl: PlaceHolderImages.find((img) => img.id === 'user-avatar')?.imageUrl || '',
+             };
+             setUser(newUser);
+             sessionStorage.setItem('upay-user', JSON.stringify(newUser));
+          }
+        } else {
+            // Fallback for when there's a Firebase session but no session storage user
+             const newUser: User = {
+                uid: firebaseUser.uid,
+                email: firebaseUser.email,
+                name: firebaseUser.displayName || 'Demo User',
+                avatarUrl: PlaceHolderImages.find((img) => img.id === 'user-avatar')?.imageUrl || '',
+             };
+             setUser(newUser);
+             sessionStorage.setItem('upay-user', JSON.stringify(newUser));
         }
       } else {
-         const storedUser = sessionStorage.getItem('upay-user');
-         if (storedUser) {
-           setUser(JSON.parse(storedUser));
-         }
+        setUser(null);
+        sessionStorage.removeItem('upay-user');
       }
       setLoading(false);
-      setIsCompletingSignIn(false);
-    };
+    });
 
-    completeSignIn();
-  }, [router, searchParams]);
+    return () => unsubscribe();
+  }, []);
 
 
-  const loginWithEmail = useCallback(
-    async (email: string) => {
+  const loginWithEmailAndPassword = useCallback(
+    async (email: string, password: string) => {
       setLoading(true);
       try {
-        const actionCodeSettings = {
-          url: window.location.origin + '/login',
-          handleCodeInApp: true,
-        };
-        await sendSignInLinkToEmail(auth, email, actionCodeSettings);
-        window.localStorage.setItem(EMAIL_FOR_SIGN_IN_KEY, email);
+        await signInWithEmailAndPassword(auth, email, password);
+        // Auth state change will be handled by the onAuthStateChanged listener
       } finally {
         setLoading(false);
       }
@@ -103,13 +93,36 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     []
   );
 
+  const signUpWithEmailAndPassword = useCallback(
+    async (name: string, email: string, password: string) => {
+        setLoading(true);
+        try {
+            const userCredential = await createUserWithEmailAndPassword(auth, email, password);
+            const firebaseUser = userCredential.user;
+            
+            // In a real app, you'd save the name to Firestore here.
+            // For now, we store it in a mock user object.
+            const newUser: User = {
+                uid: firebaseUser.uid,
+                email: firebaseUser.email,
+                name: name, // Using the name from the form
+                avatarUrl: PlaceHolderImages.find((img) => img.id === 'user-avatar')?.imageUrl || '',
+            };
+
+            setUser(newUser);
+            sessionStorage.setItem('upay-user', JSON.stringify(newUser));
+        } finally {
+            setLoading(false);
+        }
+    },
+    []
+  );
+
   const logout = useCallback(async () => {
     setLoading(true);
     try {
-      await auth.signOut();
-      setUser(null);
-      sessionStorage.removeItem('upay-user');
-      window.localStorage.removeItem(EMAIL_FOR_SIGN_IN_KEY);
+      await signOut(auth);
+      // setUser(null) and removing from session storage is handled by onAuthStateChanged
       router.push('/login');
     } catch (error) {
       console.error('Logout failed:', error);
@@ -121,9 +134,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const value: AuthContextType = {
     user,
     loading,
-    loginWithEmail,
+    loginWithEmailAndPassword,
+    signUpWithEmailAndPassword,
     logout,
-    isCompletingSignIn,
+    isCompletingSignIn: false, // Not applicable for password auth
   };
 
   return (

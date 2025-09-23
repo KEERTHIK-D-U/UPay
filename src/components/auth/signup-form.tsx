@@ -1,6 +1,5 @@
 'use client';
 
-import { useState } from 'react';
 import { useForm, type SubmitHandler } from 'react-hook-form';
 import { z } from 'zod';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -16,58 +15,64 @@ import {
   FormLabel,
   FormMessage,
 } from '@/components/ui/form';
-import { Loader2, MailCheck } from 'lucide-react';
-import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
+import { Loader2 } from 'lucide-react';
+import { useRouter } from 'next/navigation';
 
 const FormSchema = z.object({
+  name: z.string().min(1, { message: 'Name is required.'}),
   email: z.string().email({ message: 'Please enter a valid email address.' }),
+  password: z.string().min(6, { message: 'Password must be at least 6 characters.' }),
 });
 
 type FormValues = z.infer<typeof FormSchema>;
 
-export default function EmailLoginForm() {
-  const [isLinkSent, setIsLinkSent] = useState(false);
-  const { loginWithEmail, loading } = useAuth();
+export default function SignupForm() {
+  const { signUpWithEmailAndPassword, loading } = useAuth();
   const { toast } = useToast();
+  const router = useRouter();
 
   const form = useForm<FormValues>({
     resolver: zodResolver(FormSchema),
-    defaultValues: { email: '' },
+    defaultValues: { name: '', email: '', password: '' },
   });
 
-  const onSubmit: SubmitHandler<FormValues> = async ({ email }) => {
+  const onSubmit: SubmitHandler<FormValues> = async ({ name, email, password }) => {
     try {
-      await loginWithEmail(email);
-      setIsLinkSent(true);
+      await signUpWithEmailAndPassword(name, email, password);
+      router.push('/dashboard');
       toast({
-        title: 'Check your email',
-        description: `A sign-in link has been sent to ${email}.`,
+        title: 'Account Created!',
+        description: 'You have been successfully signed up.',
       });
     } catch (error: any) {
       console.error(error);
       toast({
         variant: 'destructive',
-        title: 'Error sending link',
+        title: 'Sign Up Failed',
         description: error.message || 'An unknown error occurred.',
       });
     }
   };
-  
-  if (isLinkSent) {
-      return (
-        <Alert className="border-green-500 text-green-700">
-            <MailCheck className="h-4 w-4 !text-green-500" />
-            <AlertTitle className="!text-green-600">Link Sent!</AlertTitle>
-            <AlertDescription>
-                A secure login link has been sent to your email address. Please check your inbox.
-            </AlertDescription>
-        </Alert>
-      )
-  }
 
   return (
     <Form {...form}>
       <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+        <FormField
+          control={form.control}
+          name="name"
+          render={({ field }) => (
+            <FormItem>
+              <FormLabel>Full Name</FormLabel>
+              <FormControl>
+                <Input
+                  placeholder="Your Name"
+                  {...field}
+                />
+              </FormControl>
+              <FormMessage />
+            </FormItem>
+          )}
+        />
         <FormField
           control={form.control}
           name="email"
@@ -85,9 +90,26 @@ export default function EmailLoginForm() {
             </FormItem>
           )}
         />
+        <FormField
+          control={form.control}
+          name="password"
+          render={({ field }) => (
+            <FormItem>
+              <FormLabel>Password</FormLabel>
+              <FormControl>
+                <Input
+                  type="password"
+                  placeholder="••••••••"
+                  {...field}
+                />
+              </FormControl>
+              <FormMessage />
+            </FormItem>
+          )}
+        />
         <Button type="submit" disabled={loading} className="w-full">
           {loading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-          Send Login Link
+          Sign Up
         </Button>
       </form>
     </Form>
