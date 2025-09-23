@@ -1,5 +1,5 @@
 import { ShieldCheck } from 'lucide-react';
-import NewLoginForm from '@/components/auth/new-login-form';
+import EmailLoginForm from '@/components/auth/email-login-form';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 
 export default function LoginPage() {
@@ -10,7 +10,15 @@ export default function LoginPage() {
         <h1 className="text-4xl font-bold font-headline text-primary">UPay</h1>
         <p className="text-muted-foreground mt-2">Secure payments for everyone.</p>
       </div>
-      <NewLoginForm />
+       <Card className="w-full max-w-sm border-2 border-primary/10 shadow-lg">
+        <CardHeader className="text-center">
+            <CardTitle>Welcome to UPay</CardTitle>
+            <CardDescription>Enter your email to receive a secure login link.</CardDescription>
+        </CardHeader>
+        <CardContent>
+            <EmailLoginForm />
+        </CardContent>
+       </Card>
     </main>
   );
 }
