@@ -9,9 +9,11 @@ import {
   sendSignInLinkToEmail,
   isSignInWithEmailLink,
   signInWithEmailLink,
+  signInAnonymously,
 } from 'firebase/auth';
 import { auth } from '@/lib/firebase';
 import { PlaceHolderImages } from '@/lib/placeholder-images';
+import { sendOtp } from '@/ai/flows/send-otp-flow';
 
 export type User = {
   uid: string;
@@ -24,94 +26,78 @@ export type User = {
 interface AuthContextType {
   user: User | null;
   loading: boolean;
-  loginWithEmail: (email: string) => Promise<void>;
+  sendEmailOtp: (email: string) => Promise<void>;
+  loginWithEmailAndOtp: (email: string, otp: string) => Promise<void>;
   logout: () => void;
 }
 
 export const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
-const EMAIL_FOR_SIGN_IN_KEY = 'emailForSignIn';
+const OTP_KEY = 'upay-otp';
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
   const router = useRouter();
-  const searchParams = useSearchParams();
 
-  const handleSignInWithEmailLink = useCallback(async () => {
-    const emailLink = window.location.href;
-    if (isSignInWithEmailLink(auth, emailLink)) {
-      let email = window.localStorage.getItem(EMAIL_FOR_SIGN_IN_KEY);
-      if (!email) {
-        // User opened the link on a different device. To prevent session fixation
-        // attacks, ask the user to provide the email again.
-        // For simplicity, we'll prompt here, but a dedicated UI is better.
-        email = window.prompt('Please provide your email for confirmation');
-      }
-      if (email) {
-        try {
-          await signInWithEmailLink(auth, email, emailLink);
-          window.localStorage.removeItem(EMAIL_FOR_SIGN_IN_KEY);
-          // onAuthStateChanged will handle user state update and redirect
-        } catch (error) {
-          console.error('Failed to sign in with email link', error);
-          setLoading(false);
-        }
-      } else {
-        setLoading(false);
-      }
-    } else {
-       setLoading(false);
+  useEffect(() => {
+    // This is a simplified auth state persistence.
+    // In a real app, you might use onAuthStateChanged with a custom token
+    // persisted in localStorage to maintain session across reloads.
+    const storedUser = sessionStorage.getItem('upay-user');
+    if (storedUser) {
+      setUser(JSON.parse(storedUser));
     }
+    setLoading(false);
   }, []);
 
-  useEffect(() => {
-    handleSignInWithEmailLink();
-  }, [searchParams, handleSignInWithEmailLink]);
-
-
-  useEffect(() => {
-    const unsubscribe = onAuthStateChanged(auth, (firebaseUser: FirebaseUser | null) => {
-      if (firebaseUser) {
-        const appUser: User = {
-          uid: firebaseUser.uid,
-          email: firebaseUser.email,
-          name: firebaseUser.displayName || 'Demo User',
-          avatarUrl: firebaseUser.photoURL || PlaceHolderImages.find((img) => img.id === 'user-avatar')?.imageUrl || '',
-        };
-        setUser(appUser);
-        sessionStorage.setItem('upay-user', JSON.stringify(appUser));
-        if (window.location.pathname === '/login') {
-            router.replace('/dashboard');
-        }
-      } else {
-        setUser(null);
-        sessionStorage.removeItem('upay-user');
-      }
-      setLoading(false);
-    });
-
-    return () => unsubscribe();
-  }, [router]);
-
-  const loginWithEmail = useCallback(async (email: string) => {
+  const sendEmailOtp = useCallback(async (email: string) => {
     setLoading(true);
     try {
-      const actionCodeSettings = {
-        url: `${window.location.origin}/login`, // URL to redirect back to
-        handleCodeInApp: true,
-      };
-      await sendSignInLinkToEmail(auth, email, actionCodeSettings);
-      window.localStorage.setItem(EMAIL_FOR_SIGN_IN_KEY, email);
+      const { otp } = await sendOtp({ email });
+      sessionStorage.setItem(OTP_KEY, otp); // Store OTP in session for verification
     } finally {
       setLoading(false);
     }
   }, []);
 
+  const loginWithEmailAndOtp = useCallback(
+    async (email: string, otp: string) => {
+      setLoading(true);
+      try {
+        const storedOtp = sessionStorage.getItem(OTP_KEY);
+        if (otp === storedOtp) {
+          // OTP is correct. Simulate a login by creating a mock user object.
+          // In a real app, you would sign in with Firebase (e.g., using a custom token).
+          const mockUser: User = {
+            uid: `mock_${Date.now()}`,
+            email: email,
+            name: 'Demo User',
+            avatarUrl:
+              PlaceHolderImages.find((img) => img.id === 'user-avatar')
+                ?.imageUrl || '',
+          };
+          setUser(mockUser);
+          sessionStorage.setItem('upay-user', JSON.stringify(mockUser));
+          sessionStorage.removeItem(OTP_KEY);
+          router.replace('/dashboard');
+        } else {
+          throw new Error('Invalid OTP. Please try again.');
+        }
+      } finally {
+        setLoading(false);
+      }
+    },
+    [router]
+  );
+
   const logout = useCallback(async () => {
     setLoading(true);
     try {
-      await auth.signOut();
+      await auth.signOut(); // Still useful to clear any underlying Firebase session
+      setUser(null);
+      sessionStorage.removeItem('upay-user');
+      sessionStorage.removeItem(OTP_KEY);
       router.push('/login');
     } catch (error) {
       console.error('Logout failed:', error);
@@ -120,12 +106,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, [router]);
 
-  // The provider value is simplified, removing phone-specific methods
-  const value: AuthContextType = { user, loading, loginWithEmail, logout };
+  const value: AuthContextType = {
+    user,
+    loading,
+    sendEmailOtp,
+    loginWithEmailAndOtp,
+    logout,
+  };
 
   return (
-    <AuthContext.Provider value={value}>
-      {children}
-    </AuthContext.Provider>
+    <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
   );
 }

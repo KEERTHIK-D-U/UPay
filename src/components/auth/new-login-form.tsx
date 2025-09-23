@@ -14,39 +14,81 @@ import {
 } from '@/components/ui/form';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
+import {
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+  CardDescription,
+} from '@/components/ui/card';
 import { useAuth } from '@/hooks/use-auth';
 import { useLanguage } from '@/hooks/use-language';
 import { Loader2, MailCheck } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
+import {
+  InputOTP,
+  InputOTPGroup,
+  InputOTPSlot,
+} from '@/components/ui/input-otp';
 
-const EmailSchema = z.object({
+const LoginSchema = z.object({
   email: z.string().email('Please enter a valid email address'),
+  otp: z.string().length(4, 'OTP must be 4 digits'),
 });
 
+type LoginSchemaType = z.infer<typeof LoginSchema>;
+
 export default function NewLoginForm() {
-  const [emailSent, setEmailSent] = useState(false);
+  const [isSendingCode, setIsSendingCode] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const { loginWithEmail } = useAuth();
+  const [isCodeSent, setIsCodeSent] = useState(false);
+  const { loginWithEmailAndOtp, sendEmailOtp } = useAuth();
   const { t } = useLanguage();
   const { toast } = useToast();
 
-  const form = useForm<z.infer<typeof EmailSchema>>({
-    resolver: zodResolver(EmailSchema),
-    defaultValues: { email: '' },
+  const form = useForm<LoginSchemaType>({
+    resolver: zodResolver(LoginSchema),
+    defaultValues: { email: '', otp: '' },
   });
 
-  async function onSendLink(values: z.infer<typeof EmailSchema>) {
-    setIsSubmitting(true);
+  const email = form.watch('email');
+
+  async function handleSendCode() {
+    const emailIsValid = await form.trigger('email');
+    if (!emailIsValid) return;
+
+    setIsSendingCode(true);
     try {
-      await loginWithEmail(values.email);
-      setEmailSent(true);
-    } catch (error: any) {
-      console.error('Failed to send login link', error);
+      await sendEmailOtp(email);
+      setIsCodeSent(true);
+      toast({
+        title: 'OTP Sent',
+        description: 'Check your email for the 4-digit code.',
+      });
+    } catch (error) {
+      console.error('Failed to send OTP', error);
       toast({
         variant: 'destructive',
-        title: 'Authentication Error',
-        description: 'Please ensure you have authorized the app domain in your Firebase project settings.',
+        title: 'Error',
+        description: 'Could not send OTP. Please try again.',
+      });
+    } finally {
+      setIsSendingCode(false);
+    }
+  }
+
+  async function onSubmit(values: LoginSchemaType) {
+    setIsSubmitting(true);
+    try {
+      // In a real app, you'd verify the OTP on the backend.
+      // Here, we'll simulate it.
+      await loginWithEmailAndOtp(values.email, values.otp);
+    } catch (error: any) {
+      console.error('Login failed', error);
+      toast({
+        variant: 'destructive',
+        title: 'Login Failed',
+        description: error.message || 'An unknown error occurred.',
       });
     } finally {
       setIsSubmitting(false);
@@ -55,47 +97,82 @@ export default function NewLoginForm() {
 
   return (
     <Card className="w-full max-w-sm border-2 border-primary/10 shadow-lg">
-      {!emailSent ? (
-        <>
-          <CardHeader className="text-center">
-            <CardTitle>{t('loginTitle')}</CardTitle>
-            <CardDescription>{t('loginSubtitle')}</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <Form {...form}>
-              <form onSubmit={form.handleSubmit(onSendLink)} className="space-y-6">
-                <FormField
-                  control={form.control}
-                  name="email"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel className="sr-only">{t('emailLabel')}</FormLabel>
-                      <FormControl>
-                        <Input placeholder={t('emailPlaceholder')} {...field} type="email" />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-                <Button type="submit" className="w-full" disabled={isSubmitting}>
-                  {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                  {t('sendLoginLink')}
-                </Button>
-              </form>
-            </Form>
-          </CardContent>
-        </>
-      ) : (
-        <CardContent className="pt-6">
-          <div className="text-center flex flex-col items-center justify-center p-4">
-              <MailCheck className="h-16 w-16 text-green-500 mb-4" />
-              <h3 className="text-lg font-bold">Check your email</h3>
-              <p className="text-sm text-muted-foreground mt-2">
-                A secure sign-in link has been sent to your email address. Click it to log in.
-              </p>
-            </div>
-        </CardContent>
-      )}
+      <CardHeader className="text-center">
+        <CardTitle>{t('loginTitle')}</CardTitle>
+        <CardDescription>{t('loginSubtitle')}</CardDescription>
+      </CardHeader>
+      <CardContent>
+        <Form {...form}>
+          <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
+            <FormField
+              control={form.control}
+              name="email"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>{t('emailLabel')}</FormLabel>
+                  <div className="flex gap-2">
+                    <FormControl>
+                      <Input
+                        placeholder={t('emailPlaceholder')}
+                        {...field}
+                        type="email"
+                        disabled={isCodeSent}
+                      />
+                    </FormControl>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={handleSendCode}
+                      disabled={isSendingCode || isCodeSent || !email}
+                    >
+                      {isSendingCode ? (
+                        <Loader2 className="h-4 w-4 animate-spin" />
+                      ) : isCodeSent ? (
+                        <MailCheck className="h-4 w-4" />
+                      ) : (
+                        'Send Code'
+                      )}
+                    </Button>
+                  </div>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+
+            {isCodeSent && (
+              <FormField
+                control={form.control}
+                name="otp"
+                render={({ field }) => (
+                  <FormItem className="animate-in fade-in-50 duration-500">
+                    <FormLabel>Verification Code</FormLabel>
+                    <FormControl>
+                      <InputOTP maxLength={4} {...field}>
+                        <InputOTPGroup className="w-full justify-between">
+                          <InputOTPSlot index={0} />
+                          <InputOTPSlot index={1} />
+                          <InputOTPSlot index={2} />
+                          <InputOTPSlot index={3} />
+                        </InputOTPGroup>
+                      </InputOTP>
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+            )}
+
+            <Button
+              type="submit"
+              className="w-full"
+              disabled={isSubmitting || !isCodeSent}
+            >
+              {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+              {t('loginTitle')}
+            </Button>
+          </form>
+        </Form>
+      </CardContent>
     </Card>
   );
 }
