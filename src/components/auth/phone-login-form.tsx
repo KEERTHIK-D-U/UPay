@@ -18,6 +18,8 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/com
 import { useAuth } from '@/hooks/use-auth';
 import { useLanguage } from '@/hooks/use-language';
 import { Loader2 } from 'lucide-react';
+import { useToast } from '@/hooks/use-toast';
+
 
 const OTPSchema = z.object({
   otp: z.string().min(6, 'OTP must be 6 digits').max(6, 'OTP must be 6 digits'),
@@ -34,8 +36,9 @@ const PhoneSchema = z.object({
 export default function PhoneLoginForm() {
   const [otpSent, setOtpSent] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const { login } = useAuth();
+  const { login, verifyOtp } = useAuth();
   const { t } = useLanguage();
+  const { toast } = useToast();
 
   const phoneForm = useForm<z.infer<typeof PhoneSchema>>({
     resolver: zodResolver(PhoneSchema),
@@ -47,78 +50,98 @@ export default function PhoneLoginForm() {
     defaultValues: { otp: '' },
   });
 
-  function onSendOtp(values: z.infer<typeof PhoneSchema>) {
+  async function onSendOtp(values: z.infer<typeof PhoneSchema>) {
     setIsSubmitting(true);
-    // In a real app, this would trigger Firebase to send an OTP
-    console.log('Sending OTP to', values.phone);
-    setTimeout(() => {
+    try {
+      await login(values.phone);
       setOtpSent(true);
+    } catch (error: any) {
+      console.error("Failed to send OTP", error);
+      toast({
+        variant: "destructive",
+        title: "Failed to send OTP",
+        description: error.message || "Please try again.",
+      });
+    } finally {
       setIsSubmitting(false);
-    }, 1000);
+    }
   }
 
-  function onVerifyOtp(values: z.infer<typeof OTPSchema>) {
-    // In a real app, this would verify the OTP with Firebase
-    // and then call the login function with the user credential
+  async function onVerifyOtp(values: z.infer<typeof OTPSchema>) {
     setIsSubmitting(true);
-    console.log('Verifying OTP', values.otp);
-    login(phoneForm.getValues('phone'));
-    // No need to set isSubmitting to false as the page will redirect
+    try {
+      await verifyOtp(values.otp);
+      // The auth context will redirect on successful login
+    } catch (error: any) {
+       console.error("Failed to verify OTP", error);
+       toast({
+         variant: "destructive",
+         title: "Invalid OTP",
+         description: "The OTP you entered is incorrect. Please try again.",
+       });
+       setIsSubmitting(false);
+    }
   }
 
   return (
-    <Card className="w-full max-w-sm">
-      <CardHeader>
-        <CardTitle>{t('loginTitle')}</CardTitle>
-        <CardDescription>{t('loginSubtitle')}</CardDescription>
-      </CardHeader>
-      <CardContent>
-        {!otpSent ? (
-          <Form {...phoneForm}>
-            <form onSubmit={phoneForm.handleSubmit(onSendOtp)} className="space-y-6">
-              <FormField
-                control={phoneForm.control}
-                name="phone"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>{t('phoneLabel')}</FormLabel>
-                    <FormControl>
-                      <Input placeholder={t('phonePlaceholder')} {...field} />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-              <Button type="submit" className="w-full" disabled={isSubmitting}>
-                {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                {t('sendOtp')}
-              </Button>
-            </form>
-          </Form>
-        ) : (
-          <Form {...otpForm}>
-            <form onSubmit={otpForm.handleSubmit(onVerifyOtp)} className="space-y-6">
-              <FormField
-                control={otpForm.control}
-                name="otp"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>{t('otpLabel')}</FormLabel>
-                    <FormControl>
-                      <Input placeholder={t('otpPlaceholder')} {...field} />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-              <Button type="submit" className="w-full" disabled={isSubmitting}>
-                {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                {t('login')}
-              </Button>
-            </form>
-          </Form>
-        )}
-      </CardContent>
-    </Card>
+    <>
+      <Card className="w-full max-w-sm">
+        <CardHeader>
+          <CardTitle>{t('loginTitle')}</CardTitle>
+          <CardDescription>{t('loginSubtitle')}</CardDescription>
+        </CardHeader>
+        <CardContent>
+          {!otpSent ? (
+            <Form {...phoneForm}>
+              <form onSubmit={phoneForm.handleSubmit(onSendOtp)} className="space-y-6">
+                <FormField
+                  control={phoneForm.control}
+                  name="phone"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>{t('phoneLabel')}</FormLabel>
+                      <FormControl>
+                        <Input placeholder={t('phonePlaceholder')} {...field} />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                <Button type="submit" className="w-full" disabled={isSubmitting}>
+                  {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                  {t('sendOtp')}
+                </Button>
+              </form>
+            </Form>
+          ) : (
+            <Form {...otpForm}>
+              <form onSubmit={otpForm.handleSubmit(onVerifyOtp)} className="space-y-6">
+                <p className="text-sm text-muted-foreground">
+                  An OTP has been sent to +91 {phoneForm.getValues("phone")}.
+                </p>
+                <FormField
+                  control={otpForm.control}
+                  name="otp"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>{t('otpLabel')}</FormLabel>
+                      <FormControl>
+                        <Input placeholder={t('otpPlaceholder')} {...field} autoFocus />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                <Button type="submit" className="w-full" disabled={isSubmitting}>
+                  {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                  {t('login')}
+                </Button>
+              </form>
+            </Form>
+          )}
+        </CardContent>
+      </Card>
+      <div id="recaptcha-container" className="my-4"></div>
+    </>
   );
 }

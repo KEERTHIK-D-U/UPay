@@ -3,10 +3,19 @@
 import type { ReactNode } from 'react';
 import { createContext, useState, useEffect, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
+import {
+  RecaptchaVerifier,
+  signInWithPhoneNumber,
+  type ConfirmationResult,
+  onAuthStateChanged,
+  type User as FirebaseUser,
+} from 'firebase/auth';
+import { auth } from '@/lib/firebase';
+import { PlaceHolderImages } from '@/lib/placeholder-images';
 
 export type User = {
   uid: string;
-  phoneNumber: string;
+  phoneNumber: string | null;
   name: string;
   avatarUrl: string;
 };
@@ -14,11 +23,14 @@ export type User = {
 interface AuthContextType {
   user: User | null;
   loading: boolean;
-  login: (phone: string) => void;
+  login: (phone: string) => Promise<void>;
+  verifyOtp: (otp: string) => Promise<void>;
   logout: () => void;
 }
 
 export const AuthContext = createContext<AuthContextType | undefined>(undefined);
+
+let confirmationResult: ConfirmationResult | null = null;
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
@@ -26,48 +38,78 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const router = useRouter();
 
   useEffect(() => {
-    // In a real app, you'd check for an existing session here (e.g., from localStorage or a cookie)
-    // For this mock, we'll just start as logged out.
-    const mockUser = sessionStorage.getItem('upay-user');
-    if (mockUser) {
-      setUser(JSON.parse(mockUser));
-    }
-    setLoading(false);
-  }, []);
-
-  const login = useCallback(
-    (phoneNumber: string) => {
-      setLoading(true);
-      // Simulate API call and Firebase auth
-      setTimeout(() => {
+    const unsubscribe = onAuthStateChanged(auth, (firebaseUser: FirebaseUser | null) => {
+      if (firebaseUser) {
         const mockUser: User = {
-          uid: 'mock-uid-123',
-          phoneNumber,
+          uid: firebaseUser.uid,
+          phoneNumber: firebaseUser.phoneNumber,
           name: 'Demo User',
-          avatarUrl: 'https://picsum.photos/seed/user-avatar/100/100',
+          avatarUrl: PlaceHolderImages.find((img) => img.id === 'user-avatar')?.imageUrl || '',
         };
         setUser(mockUser);
         sessionStorage.setItem('upay-user', JSON.stringify(mockUser));
+      } else {
+        setUser(null);
+        sessionStorage.removeItem('upay-user');
+      }
+      setLoading(false);
+    });
+
+    return () => unsubscribe();
+  }, []);
+
+
+  const login = useCallback(
+    async (phoneNumber: string) => {
+      setLoading(true);
+      try {
+        const recaptchaVerifier = new RecaptchaVerifier(auth, 'recaptcha-container', {
+          size: 'invisible',
+        });
+        const formattedPhoneNumber = `+91${phoneNumber}`;
+        confirmationResult = await signInWithPhoneNumber(
+          auth,
+          formattedPhoneNumber,
+          recaptchaVerifier
+        );
+      } finally {
         setLoading(false);
+      }
+    },
+    []
+  );
+
+  const verifyOtp = useCallback(
+    async (otp: string) => {
+      if (!confirmationResult) {
+        throw new Error('Please send OTP first.');
+      }
+      setLoading(true);
+      try {
+        await confirmationResult.confirm(otp);
+        // onAuthStateChanged will handle the rest
         router.push('/dashboard');
-      }, 1000);
+      } finally {
+        setLoading(false);
+      }
     },
     [router]
   );
 
-  const logout = useCallback(() => {
+  const logout = useCallback(async () => {
     setLoading(true);
-    // Simulate API call
-    setTimeout(() => {
-      setUser(null);
-      sessionStorage.removeItem('upay-user');
-      setLoading(false);
+    try {
+      await auth.signOut();
       router.push('/login');
-    }, 500);
+    } catch (error) {
+      console.error('Logout failed:', error);
+    } finally {
+      setLoading(false);
+    }
   }, [router]);
 
   return (
-    <AuthContext.Provider value={{ user, loading, login, logout }}>
+    <AuthContext.Provider value={{ user, loading, login, verifyOtp, logout }}>
       {children}
     </AuthContext.Provider>
   );
