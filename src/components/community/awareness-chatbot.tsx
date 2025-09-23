@@ -20,7 +20,7 @@ import { Button } from '@/components/ui/button';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { useLanguage } from '@/hooks/use-language';
 import { generateScenario, type ChatbotState } from '@/app/community/actions';
-import { Loader2, MessageCircleWarning, ShieldQuestion } from 'lucide-react';
+import { Loader2, MessageCircleWarning, ShieldQuestion, AlertTriangle } from 'lucide-react';
 import { useEffect, useRef } from 'react';
 
 const fraudTypes = [
@@ -111,7 +111,7 @@ export default function AwarenessChatbot() {
                   <li key={index}>{flag}</li>
                 ))}
               </ul>
-            </AlertDescription>
+            </Aler tDescription>
           </Alert>
         </div>
       )}
