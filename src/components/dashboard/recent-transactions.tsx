@@ -8,7 +8,7 @@ import type { Transaction } from '@/types';
 import { useLanguage } from '@/hooks/use-language';
 import { cn } from '@/lib/utils';
 import { useState, useEffect } from 'react';
-import { collection, query, where, limit, getDocs, Timestamp, orderBy } from 'firebase/firestore';
+import { collection, query, where, limit, getDocs, Timestamp } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { useAuth } from '@/hooks/use-auth';
 
@@ -29,7 +29,6 @@ export default function RecentTransactions() {
       const q = query(
         collection(db, 'transactions'),
         where('userId', '==', user.uid),
-        orderBy('date', 'desc'),
         limit(3)
       );
       const querySnapshot = await getDocs(q);
