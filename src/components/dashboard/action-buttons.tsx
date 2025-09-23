@@ -4,8 +4,9 @@ import { Button } from '@/components/ui/button';
 import {
   Send,
   QrCode,
-  ArrowDownLeft,
-  Receipt,
+  Contact,
+  University,
+  Zap,
 } from 'lucide-react';
 import { useLanguage } from '@/hooks/use-language';
 import PaymentModal from '../shared/payment-modal';
@@ -15,9 +16,12 @@ export default function ActionButtons() {
 
   const actions = [
     { label: t('sendMoney'), icon: Send, component: <PaymentModal /> },
-    { label: t('scanQr'), icon: QrCode },
-    { label: t('requestMoney'), icon: ArrowDownLeft },
-    { label: t('bills'), icon: Receipt },
+    { label: "Scan & Pay", icon: QrCode },
+    { label: "Pay to Contact", icon: Contact },
+    { label: "Bank Balance", icon: University },
+    { label: "UPI Lite", icon: Zap },
+    { label: t('requestMoney'), icon: Send, props: {className: "rotate-[225deg]"} },
+    { label: t('bills'), icon: Send, props: {className: "rotate-[-45deg]"} },
   ];
 
   return (
@@ -34,8 +38,9 @@ export default function ActionButtons() {
               size="lg"
               className="h-16 w-16 rounded-2xl shadow-sm"
               aria-label={action.label}
+              disabled
             >
-              <action.icon className="h-8 w-8" />
+              <action.icon className="h-8 w-8" {...action.props} />
             </Button>
             <p className="text-xs text-muted-foreground">{action.label}</p>
           </div>
