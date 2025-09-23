@@ -1,7 +1,7 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
-import { useFormState, useFormStatus } from 'react-dom';
+import { useActionState, useEffect, useRef, useState } from 'react';
+import { useFormStatus } from 'react-dom';
 import {
   Dialog,
   DialogContent,
@@ -47,7 +47,7 @@ export default function PaymentModal() {
   const { speak } = useSpeech();
   const { toast } = useToast();
   const { user } = useAuth();
-  const [state, formAction] = useFormState<PaymentState, FormData>(processPayment, {});
+  const [state, formAction] = useActionState<PaymentState, FormData>(processPayment, {});
   const formRef = useRef<HTMLFormElement>(null);
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [isAlertOpen, setIsAlertOpen] = useState(false);

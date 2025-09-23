@@ -1,6 +1,6 @@
 'use client';
 
-import { useFormState, useFormStatus } from 'react-dom';
+import { useActionState, useFormStatus } from 'react-dom';
 import {
   Card,
   CardContent,
@@ -43,7 +43,7 @@ function SubmitButton() {
 
 export default function AwarenessChatbot() {
   const { t } = useLanguage();
-  const [state, formAction] = useFormState<ChatbotState, FormData>(generateScenario, {});
+  const [state, formAction] = useActionState<ChatbotState, FormData>(generateScenario, {});
   const resultsRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
