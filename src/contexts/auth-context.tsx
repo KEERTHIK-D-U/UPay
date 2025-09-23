@@ -2,15 +2,7 @@
 
 import type { ReactNode } from 'react';
 import { createContext, useState, useEffect, useCallback } from 'react';
-import { useRouter, useSearchParams } from 'next/navigation';
-import {
-  onAuthStateChanged,
-  type User as FirebaseUser,
-  sendSignInLinkToEmail,
-  isSignInWithEmailLink,
-  signInWithEmailLink,
-  signInAnonymously,
-} from 'firebase/auth';
+import { useRouter } from 'next/navigation';
 import { auth } from '@/lib/firebase';
 import { PlaceHolderImages } from '@/lib/placeholder-images';
 import { sendOtp } from '@/ai/flows/send-otp-flow';

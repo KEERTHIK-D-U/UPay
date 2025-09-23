@@ -9,7 +9,7 @@
  */
 
 import { ai } from '@/ai/genkit';
-import { z } from 'genkit';
+import { z } from 'zod';
 
 // In a real application, this would use a service like SendGrid or AWS SES
 // to actually send the email. For this demo, we will just return the OTP
