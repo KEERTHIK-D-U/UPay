@@ -7,12 +7,15 @@ import { getFirestore } from 'firebase/firestore';
 
 // Your web app's Firebase configuration
 const firebaseConfig = {
-  projectId: 'studio-5229902927-2c073',
-  appId: '1:813894705324:web:053c1bbe923cbeac317f09',
-  apiKey: 'AIzaSyAZqpkNaRWjZotlLux9XSh5Y5IbzBaioiE',
-  authDomain: 'studio-5229902927-2c073.firebaseapp.com',
-  messagingSenderId: '813894705324',
+  apiKey: 'AIzaSyA6BP1ldhLpAOEMwVqsmqj1VsezSnyIFZQ',
+  authDomain: 'upay-ea4bf.firebaseapp.com',
+  projectId: 'upay-ea4bf',
+  storageBucket: 'upay-ea4bf.firebasestorage.app',
+  messagingSenderId: '484069758548',
+  appId: '1:484069758548:web:3c8da20d93d3314b673fc1',
+  measurementId: 'G-KTV6XTPZXG',
 };
+
 
 // Initialize Firebase
 const app = !getApps().length ? initializeApp(firebaseConfig) : getApp();
