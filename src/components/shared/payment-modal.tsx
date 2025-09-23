@@ -50,6 +50,7 @@ export default function PaymentModal() {
   const [state, formAction] = useFormState<PaymentState, FormData>(processPayment, {});
   const formRef = useRef<HTMLFormElement>(null);
   const [isDialogOpen, setIsDialogOpen] = useState(false);
+  const [isAlertOpen, setIsAlertOpen] = useState(false);
   
   useEffect(() => {
     if (!isDialogOpen) return;
@@ -63,14 +64,12 @@ export default function PaymentModal() {
       speak(state.error);
     }
     if (state.transaction) {
-      // In this setup, we don't need to manually update sessionStorage
-      // as the transaction lists will re-fetch from Firestore.
-      // We do need to notify other components that a change has been made.
       window.dispatchEvent(new Event('transactions-updated'));
 
       if (!state.isFraudulent) {
         speak(`Payment of ${state.transaction.amount} rupees to ${state.transaction.recipient} successful.`);
       } else {
+        setIsAlertOpen(true);
         speak(`Warning: This transaction is potentially fraudulent.`);
       }
     }
@@ -78,24 +77,20 @@ export default function PaymentModal() {
 
   const onDialogClose = (open: boolean) => {
     setIsDialogOpen(open);
-    if (!open && (state.transaction || state.error)) {
+    if (!open) {
+      // Reset state when main dialog closes
       formRef.current?.reset();
       state.transaction = undefined;
       state.error = undefined;
       state.isFraudulent = undefined;
       state.fraudReason = undefined;
+      setIsAlertOpen(false);
     }
   }
 
-  const handleAlertClose = () => {
-     if (state.transaction || state.error) {
-      formRef.current?.reset();
-      state.transaction = undefined;
-      state.error = undefined;
-      state.isFraudulent = undefined;
-      state.fraudReason = undefined;
-    }
-    setIsDialogOpen(false);
+  const handleAlertAction = () => {
+    setIsAlertOpen(false);
+    setIsDialogOpen(false); // Close the main dialog as well
   }
 
   return (
@@ -158,33 +153,32 @@ export default function PaymentModal() {
           </form>
         )}
       </DialogContent>
-      {state.isFraudulent && (
-         <AlertDialog open={state.isFraudulent} onOpenChange={() => handleAlertClose()}>
-            <AlertDialogContent>
-              <AlertDialogHeader>
-                <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-accent/20 mb-4">
-                    <AlertTriangle className="h-8 w-8 text-accent" />
-                </div>
-                <AlertDialogTitle className="text-center text-xl">{t('fraudWarningTitle')}</AlertDialogTitle>
-                <AlertDialogDescription className="text-center">
-                    {t('fraudWarningDescription')}
-                    <div className="mt-4 p-3 bg-muted rounded-md text-left">
-                       <p className="font-bold text-foreground">{t('fraudReason')}:</p>
-                       <p>{state.fraudReason}</p>
-                    </div>
-                </AlertDialogDescription>
-              </AlertDialogHeader>
-              <AlertDialogFooter className="sm:justify-center flex-col-reverse sm:flex-col-reverse">
-                <AlertDialogCancel asChild>
-                   <Button variant="outline" onClick={handleAlertClose}>{t('cancel')}</Button>
-                </AlertDialogCancel>
-                <AlertDialogAction asChild>
-                   <Button variant="destructive" onClick={handleAlertClose}>{t('proceedAnyway')}</Button>
-                </AlertDialogAction>
-              </AlertDialogFooter>
-            </AlertDialogContent>
-         </AlertDialog>
-      )}
+
+       <AlertDialog open={isAlertOpen} onOpenChange={setIsAlertOpen}>
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-accent/20 mb-4">
+                  <AlertTriangle className="h-8 w-8 text-accent" />
+              </div>
+              <AlertDialogTitle className="text-center text-xl">{t('fraudWarningTitle')}</AlertDialogTitle>
+              <AlertDialogDescription className="text-center">
+                  {t('fraudWarningDescription')}
+                  <div className="mt-4 p-3 bg-muted rounded-md text-left">
+                     <p className="font-bold text-foreground">{t('fraudReason')}:</p>
+                     <p>{state.fraudReason}</p>
+                  </div>
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter className="sm:justify-center flex-col-reverse sm:flex-col-reverse">
+              <AlertDialogCancel onClick={handleAlertAction}>
+                 {t('cancel')}
+              </AlertDialogCancel>
+              <AlertDialogAction onClick={handleAlertAction} asChild>
+                 <Button variant="destructive">{t('proceedAnyway')}</Button>
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+       </AlertDialog>
     </Dialog>
   );
 }
