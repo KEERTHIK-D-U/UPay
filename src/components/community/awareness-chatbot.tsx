@@ -111,7 +111,7 @@ export default function AwarenessChatbot() {
                   <li key={index}>{flag}</li>
                 ))}
               </ul>
-            </Aler tDescription>
+            </AlertDescription>
           </Alert>
         </div>
       )}
