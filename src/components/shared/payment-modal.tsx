@@ -24,12 +24,13 @@ import {
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Send, Loader2, AlertTriangle, CheckCircle2 } from 'lucide-react';
+import { Send, Loader2, AlertTriangle } from 'lucide-react';
 import { useLanguage } from '@/hooks/use-language';
 import { useSpeech } from '@/hooks/use-speech';
 import { processPayment, type PaymentState } from '@/app/dashboard/actions';
 import { useToast } from '@/hooks/use-toast';
 import { useAuth } from '@/hooks/use-auth';
+import PaymentSuccessAnimation from './payment-success-animation';
 
 function SubmitButton() {
   const { pending } = useFormStatus();
@@ -115,8 +116,8 @@ export default function PaymentModal() {
 
         {state.transaction && !state.isFraudulent ? (
           <div className="flex flex-col items-center justify-center p-8 text-center">
-             <CheckCircle2 className="h-16 w-16 text-green-500 mb-4" />
-             <h3 className="text-xl font-bold">Payment Successful!</h3>
+             <PaymentSuccessAnimation />
+             <h3 className="text-xl font-bold mt-4">Payment Successful!</h3>
              <p className="text-muted-foreground">
                 ₹{state.transaction.amount.toFixed(2)} sent to {state.transaction.recipient}.
              </p>
