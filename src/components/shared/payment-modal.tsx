@@ -101,7 +101,7 @@ export default function PaymentModal() {
           <Button
             variant="outline"
             size="lg"
-            className="h-16 w-16 rounded-2xl shadow-sm bg-primary/10 text-primary border-primary/20"
+            className="h-16 w-16 rounded-2xl shadow-sm bg-primary text-primary-foreground hover:bg-primary/90"
             aria-label={t('sendMoney')}
           >
             <Send className="h-8 w-8" />
@@ -158,8 +158,8 @@ export default function PaymentModal() {
        <AlertDialog open={isAlertOpen} onOpenChange={setIsAlertOpen}>
           <AlertDialogContent>
             <AlertDialogHeader>
-              <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-accent/20 mb-4">
-                  <AlertTriangle className="h-8 w-8 text-accent" />
+              <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-destructive/20 mb-4">
+                  <AlertTriangle className="h-8 w-8 text-destructive" />
               </div>
               <AlertDialogTitle className="text-center text-xl">{t('fraudWarningTitle')}</AlertDialogTitle>
               <AlertDialogDescription className="text-center">

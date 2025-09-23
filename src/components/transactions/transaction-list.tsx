@@ -6,7 +6,7 @@ import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
 import { AlertTriangle, CheckCircle2, Loader2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useState, useEffect } from 'react';
-import { collection, query, where, getDocs, Timestamp } from 'firebase/firestore';
+import { collection, query, where, getDocs, Timestamp, orderBy } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { useAuth } from '@/hooks/use-auth';
 
@@ -25,7 +25,8 @@ export default function TransactionList() {
     try {
       const q = query(
         collection(db, 'transactions'),
-        where('userId', '==', user.uid)
+        where('userId', '==', user.uid),
+        orderBy('date', 'desc')
       );
       const querySnapshot = await getDocs(q);
       const fetchedTxns: Transaction[] = [];
@@ -85,14 +86,14 @@ export default function TransactionList() {
                     className={cn(
                       'p-2 rounded-full',
                       tx.status === 'completed'
-                        ? 'bg-green-100'
-                        : 'bg-accent/20'
+                        ? 'bg-green-500/10'
+                        : 'bg-amber-500/10'
                     )}
                   >
                     {tx.status === 'completed' ? (
-                      <CheckCircle2 className="h-6 w-6 text-green-600" />
+                      <CheckCircle2 className="h-6 w-6 text-green-500" />
                     ) : (
-                      <AlertTriangle className="h-6 w-6 text-accent" />
+                      <AlertTriangle className="h-6 w-6 text-amber-500" />
                     )}
                   </div>
                   <div>
@@ -115,8 +116,8 @@ export default function TransactionList() {
                     className={cn(
                       'text-sm capitalize',
                       tx.status === 'completed'
-                        ? 'text-green-600'
-                        : 'text-accent'
+                        ? 'text-green-500'
+                        : 'text-amber-500'
                     )}
                   >
                     {t(tx.status)}

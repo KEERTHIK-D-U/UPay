@@ -12,7 +12,7 @@ export default function FraudGuardStatus() {
       <CardContent className="p-4 flex items-center gap-4">
         <ShieldCheck className="h-8 w-8 text-primary" />
         <div>
-          <p className="font-bold text-primary font-headline">
+          <p className="font-bold text-primary">
             {t('fraudGuard')}
           </p>
           <p className="text-sm text-primary/80">{t('statusActive')}</p>

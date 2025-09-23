@@ -36,11 +36,11 @@ export default function ActionButtons() {
             <Button
               variant="outline"
               size="lg"
-              className="h-16 w-16 rounded-2xl shadow-sm"
+              className="h-16 w-16 rounded-2xl shadow-sm bg-card hover:bg-secondary"
               aria-label={action.label}
               disabled
             >
-              <action.icon className="h-8 w-8" {...action.props} />
+              <action.icon className="h-8 w-8 text-muted-foreground" {...action.props} />
             </Button>
             <p className="text-xs text-muted-foreground">{action.label}</p>
           </div>

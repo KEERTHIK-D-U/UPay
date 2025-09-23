@@ -9,11 +9,6 @@ import ActionButtons from '@/components/dashboard/action-buttons';
 import RecentTransactions from '@/components/dashboard/recent-transactions';
 import { Separator } from '@/components/ui/separator';
 
-// This is a server component, but we need auth state.
-// In a real app with server-side auth helpers, you'd get the session here.
-// For this example, we'll assume a pattern where a higher-level component handles auth checks,
-// but for a direct page load, we simulate a check.
-// The root page.tsx already handles redirection, so this is an additional safeguard.
 export default function DashboardPage() {
   // Let's create a mock user for server-side rendering
   const user = {
@@ -31,7 +26,7 @@ export default function DashboardPage() {
         <div className="flex items-center justify-between">
           <div>
             <p className="text-muted-foreground">Welcome back,</p>
-            <h1 className="text-2xl font-bold font-headline">{user.name}</h1>
+            <h1 className="text-2xl font-bold">{user.name}</h1>
           </div>
           <Avatar className="h-16 w-16 border-2 border-primary/50">
             <AvatarImage src={user.avatarUrl} alt={user.name} />

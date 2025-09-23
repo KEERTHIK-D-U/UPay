@@ -7,7 +7,7 @@ export default function Header() {
       <div className="container flex h-16 items-center justify-between">
         <div className="flex items-center gap-2">
           <ShieldCheck className="h-7 w-7 text-primary" />
-          <span className="font-headline text-2xl font-bold text-primary">
+          <span className="text-2xl font-bold text-primary">
             UPay
           </span>
         </div>

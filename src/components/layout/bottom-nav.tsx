@@ -33,7 +33,7 @@ export default function BottomNav() {
               href={href}
               className={cn(
                 'flex flex-col items-center justify-center gap-1 p-2 rounded-md text-muted-foreground transition-colors hover:text-primary',
-                isActive && 'text-primary'
+                isActive && 'text-primary bg-primary/10'
               )}
             >
               <Icon className="h-6 w-6" />

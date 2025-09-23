@@ -8,7 +8,7 @@ import type { Transaction } from '@/types';
 import { useLanguage } from '@/hooks/use-language';
 import { cn } from '@/lib/utils';
 import { useState, useEffect } from 'react';
-import { collection, query, where, limit, getDocs, Timestamp } from 'firebase/firestore';
+import { collection, query, where, limit, getDocs, Timestamp, orderBy } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { useAuth } from '@/hooks/use-auth';
 
@@ -29,6 +29,7 @@ export default function RecentTransactions() {
       const q = query(
         collection(db, 'transactions'),
         where('userId', '==', user.uid),
+        orderBy('date', 'desc'),
         limit(3)
       );
       const querySnapshot = await getDocs(q);
@@ -78,7 +79,7 @@ export default function RecentTransactions() {
     return (
       <div>
         <div className="flex items-center justify-between mb-4">
-            <h2 className="text-lg font-semibold font-headline">{t('recentTransactions')}</h2>
+            <h2 className="text-lg font-semibold">{t('recentTransactions')}</h2>
         </div>
         <Card>
           <CardContent className="pt-6">
@@ -92,7 +93,7 @@ export default function RecentTransactions() {
   return (
     <div>
       <div className="flex items-center justify-between mb-4">
-        <h2 className="text-lg font-semibold font-headline">{t('recentTransactions')}</h2>
+        <h2 className="text-lg font-semibold">{t('recentTransactions')}</h2>
         <Button asChild variant="link" className="pr-0">
           <Link href="/transactions">{t('viewAll')}</Link>
         </Button>
@@ -107,13 +108,13 @@ export default function RecentTransactions() {
               <div
                 className={cn(
                   'p-2 rounded-full',
-                  tx.status === 'completed' ? 'bg-green-100' : 'bg-amber-100'
+                  tx.status === 'completed' ? 'bg-green-500/10' : 'bg-amber-500/10'
                 )}
               >
                 {tx.status === 'completed' ? (
-                  <CheckCircle2 className="h-6 w-6 text-green-600" />
+                  <CheckCircle2 className="h-6 w-6 text-green-500" />
                 ) : (
-                  <AlertTriangle className="h-6 w-6 text-amber-600" />
+                  <AlertTriangle className="h-6 w-6 text-amber-500" />
                 )}
               </div>
               <div>
@@ -136,8 +137,8 @@ export default function RecentTransactions() {
                 className={cn(
                   'text-sm capitalize',
                   tx.status === 'completed'
-                    ? 'text-green-600'
-                    : 'text-amber-600'
+                    ? 'text-green-500'
+                    : 'text-amber-500'
                 )}
               >
                 {t(tx.status)}
