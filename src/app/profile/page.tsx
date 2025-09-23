@@ -8,7 +8,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Label } from '@/components/ui/label';
 import LanguageSwitcher from '@/components/shared/language-switcher';
-import { LogOut, Phone, User } from 'lucide-react';
+import { LogOut, Mail, User } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 
 export default function ProfilePage() {
@@ -44,8 +44,8 @@ export default function ProfilePage() {
                   {user.name}
                 </h2>
                 <p className="text-muted-foreground flex items-center gap-2">
-                  <Phone className="h-5 w-5 text-muted-foreground" />
-                  {user.phoneNumber}
+                  <Mail className="h-5 w-5 text-muted-foreground" />
+                  {user.email}
                 </p>
               </div>
             </div>

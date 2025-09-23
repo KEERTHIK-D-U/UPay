@@ -2,52 +2,88 @@
 
 import type { ReactNode } from 'react';
 import { createContext, useState, useEffect, useCallback } from 'react';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import {
-  RecaptchaVerifier,
-  signInWithPhoneNumber,
-  type ConfirmationResult,
   onAuthStateChanged,
   type User as FirebaseUser,
+  sendSignInLinkToEmail,
+  isSignInWithEmailLink,
+  signInWithEmailLink,
 } from 'firebase/auth';
 import { auth } from '@/lib/firebase';
 import { PlaceHolderImages } from '@/lib/placeholder-images';
 
 export type User = {
   uid: string;
-  phoneNumber: string | null;
+  email: string | null;
   name: string;
   avatarUrl: string;
+  phoneNumber?: string | null; // Keep for compatibility if needed
 };
 
 interface AuthContextType {
   user: User | null;
   loading: boolean;
-  login: (phone: string) => Promise<void>;
-  verifyOtp: (otp: string) => Promise<void>;
+  loginWithEmail: (email: string) => Promise<void>;
   logout: () => void;
 }
 
 export const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
-let confirmationResult: ConfirmationResult | null = null;
+const EMAIL_FOR_SIGN_IN_KEY = 'emailForSignIn';
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
   const router = useRouter();
+  const searchParams = useSearchParams();
+
+  const handleSignInWithEmailLink = useCallback(async () => {
+    const emailLink = window.location.href;
+    if (isSignInWithEmailLink(auth, emailLink)) {
+      let email = window.localStorage.getItem(EMAIL_FOR_SIGN_IN_KEY);
+      if (!email) {
+        // User opened the link on a different device. To prevent session fixation
+        // attacks, ask the user to provide the email again.
+        // For simplicity, we'll prompt here, but a dedicated UI is better.
+        email = window.prompt('Please provide your email for confirmation');
+      }
+      if (email) {
+        try {
+          await signInWithEmailLink(auth, email, emailLink);
+          window.localStorage.removeItem(EMAIL_FOR_SIGN_IN_KEY);
+          // onAuthStateChanged will handle user state update and redirect
+        } catch (error) {
+          console.error('Failed to sign in with email link', error);
+          setLoading(false);
+        }
+      } else {
+        setLoading(false);
+      }
+    } else {
+       setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    handleSignInWithEmailLink();
+  }, [searchParams, handleSignInWithEmailLink]);
+
 
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, (firebaseUser: FirebaseUser | null) => {
       if (firebaseUser) {
-        const mockUser: User = {
+        const appUser: User = {
           uid: firebaseUser.uid,
-          phoneNumber: firebaseUser.phoneNumber,
-          name: 'Demo User',
-          avatarUrl: PlaceHolderImages.find((img) => img.id === 'user-avatar')?.imageUrl || '',
+          email: firebaseUser.email,
+          name: firebaseUser.displayName || 'Demo User',
+          avatarUrl: firebaseUser.photoURL || PlaceHolderImages.find((img) => img.id === 'user-avatar')?.imageUrl || '',
         };
-        setUser(mockUser);
-        sessionStorage.setItem('upay-user', JSON.stringify(mockUser));
+        setUser(appUser);
+        sessionStorage.setItem('upay-user', JSON.stringify(appUser));
+        if (window.location.pathname === '/login') {
+            router.replace('/dashboard');
+        }
       } else {
         setUser(null);
         sessionStorage.removeItem('upay-user');
@@ -56,45 +92,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     });
 
     return () => unsubscribe();
+  }, [router]);
+
+  const loginWithEmail = useCallback(async (email: string) => {
+    setLoading(true);
+    try {
+      const actionCodeSettings = {
+        url: `${window.location.origin}/login`, // URL to redirect back to
+        handleCodeInApp: true,
+      };
+      await sendSignInLinkToEmail(auth, email, actionCodeSettings);
+      window.localStorage.setItem(EMAIL_FOR_SIGN_IN_KEY, email);
+    } finally {
+      setLoading(false);
+    }
   }, []);
-
-
-  const login = useCallback(
-    async (phoneNumber: string) => {
-      setLoading(true);
-      try {
-        const recaptchaVerifier = new RecaptchaVerifier(auth, 'recaptcha-container', {
-          size: 'invisible',
-        });
-        const formattedPhoneNumber = `+91${phoneNumber}`;
-        confirmationResult = await signInWithPhoneNumber(
-          auth,
-          formattedPhoneNumber,
-          recaptchaVerifier
-        );
-      } finally {
-        setLoading(false);
-      }
-    },
-    []
-  );
-
-  const verifyOtp = useCallback(
-    async (otp: string) => {
-      if (!confirmationResult) {
-        throw new Error('Please send OTP first.');
-      }
-      setLoading(true);
-      try {
-        await confirmationResult.confirm(otp);
-        // onAuthStateChanged will handle the rest
-        router.push('/dashboard');
-      } finally {
-        setLoading(false);
-      }
-    },
-    [router]
-  );
 
   const logout = useCallback(async () => {
     setLoading(true);
@@ -108,8 +120,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, [router]);
 
+  // The provider value is simplified, removing phone-specific methods
+  const value: AuthContextType = { user, loading, loginWithEmail, logout };
+
   return (
-    <AuthContext.Provider value={{ user, loading, login, verifyOtp, logout }}>
+    <AuthContext.Provider value={value}>
       {children}
     </AuthContext.Provider>
   );
