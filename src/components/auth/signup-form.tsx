@@ -46,10 +46,16 @@ export default function SignupForm() {
       });
     } catch (error: any) {
       console.error(error);
+      let description = 'An unknown error occurred.';
+      if (error.code === 'auth/email-already-in-use') {
+        description = 'This email address is already in use. Please try logging in.';
+      } else {
+        description = error.message;
+      }
       toast({
         variant: 'destructive',
         title: 'Sign Up Failed',
-        description: error.message || 'An unknown error occurred.',
+        description: description,
       });
     }
   };
