@@ -6,4 +6,5 @@ export type Transaction = {
   status: 'completed' | 'flagged' | 'pending';
   isFraudulent: boolean;
   fraudReason?: string;
+  userId: string;
 };

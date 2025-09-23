@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useFormState, useFormStatus } from 'react-dom';
 import {
   Dialog,
@@ -29,6 +29,7 @@ import { useLanguage } from '@/hooks/use-language';
 import { useSpeech } from '@/hooks/use-speech';
 import { processPayment, type PaymentState } from '@/app/dashboard/actions';
 import { useToast } from '@/hooks/use-toast';
+import { useAuth } from '@/hooks/use-auth';
 
 function SubmitButton() {
   const { pending } = useFormStatus();
@@ -45,10 +46,14 @@ export default function PaymentModal() {
   const { t } = useLanguage();
   const { speak } = useSpeech();
   const { toast } = useToast();
+  const { user } = useAuth();
   const [state, formAction] = useFormState<PaymentState, FormData>(processPayment, {});
   const formRef = useRef<HTMLFormElement>(null);
+  const [isDialogOpen, setIsDialogOpen] = useState(false);
   
   useEffect(() => {
+    if (!isDialogOpen) return;
+
     if (state.error) {
       toast({
         variant: "destructive",
@@ -58,32 +63,43 @@ export default function PaymentModal() {
       speak(state.error);
     }
     if (state.transaction) {
-      // Add transaction to session storage to update recent transactions list
-      const existing = JSON.parse(sessionStorage.getItem('upay-transactions') || '[]');
-      sessionStorage.setItem('upay-transactions', JSON.stringify([state.transaction, ...existing]));
-      
+      // In this setup, we don't need to manually update sessionStorage
+      // as the transaction lists will re-fetch from Firestore.
+      // We do need to notify other components that a change has been made.
+      window.dispatchEvent(new Event('transactions-updated'));
+
       if (!state.isFraudulent) {
         speak(`Payment of ${state.transaction.amount} rupees to ${state.transaction.recipient} successful.`);
       } else {
         speak(`Warning: This transaction is potentially fraudulent.`);
       }
-      // Force a re-render or state update on the dashboard if needed
-      // This is a simple way to trigger updates; a more robust solution might use context or a state manager
-      window.dispatchEvent(new Event('storage'));
     }
-  }, [state, speak, toast]);
+  }, [state, speak, toast, isDialogOpen]);
 
-  const onDialogClose = () => {
-    if (state.transaction) {
-      // Reset form state when dialog closes after a transaction
+  const onDialogClose = (open: boolean) => {
+    setIsDialogOpen(open);
+    if (!open && (state.transaction || state.error)) {
       formRef.current?.reset();
       state.transaction = undefined;
       state.error = undefined;
+      state.isFraudulent = undefined;
+      state.fraudReason = undefined;
     }
   }
 
+  const handleAlertClose = () => {
+     if (state.transaction || state.error) {
+      formRef.current?.reset();
+      state.transaction = undefined;
+      state.error = undefined;
+      state.isFraudulent = undefined;
+      state.fraudReason = undefined;
+    }
+    setIsDialogOpen(false);
+  }
+
   return (
-    <Dialog onOpenChange={(open) => !open && onDialogClose()}>
+    <Dialog open={isDialogOpen} onOpenChange={onDialogClose}>
       <DialogTrigger asChild>
         <div className="flex flex-col items-center gap-2 cursor-pointer">
           <Button
@@ -115,6 +131,7 @@ export default function PaymentModal() {
           </div>
         ) : (
           <form action={formAction} ref={formRef} className="space-y-4">
+            <input type="hidden" name="userId" value={user?.uid} />
             <div className="space-y-2">
               <Label htmlFor="recipient">{t('recipientLabel')}</Label>
               <Input
@@ -141,8 +158,8 @@ export default function PaymentModal() {
           </form>
         )}
       </DialogContent>
-      {state.transaction && state.isFraudulent && (
-         <AlertDialog open={true}>
+      {state.isFraudulent && (
+         <AlertDialog open={state.isFraudulent} onOpenChange={() => handleAlertClose()}>
             <AlertDialogContent>
               <AlertDialogHeader>
                 <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-accent/20 mb-4">
@@ -159,10 +176,10 @@ export default function PaymentModal() {
               </AlertDialogHeader>
               <AlertDialogFooter className="sm:justify-center flex-col-reverse sm:flex-col-reverse">
                 <AlertDialogCancel asChild>
-                  <DialogClose asChild><Button variant="outline" onClick={onDialogClose}>{t('cancel')}</Button></DialogClose>
+                   <Button variant="outline" onClick={handleAlertClose}>{t('cancel')}</Button>
                 </AlertDialogCancel>
                 <AlertDialogAction asChild>
-                  <DialogClose asChild><Button variant="destructive" onClick={onDialogClose}>{t('proceedAnyway')}</Button></DialogClose>
+                   <Button variant="destructive" onClick={handleAlertClose}>{t('proceedAnyway')}</Button>
                 </AlertDialogAction>
               </AlertDialogFooter>
             </AlertDialogContent>

@@ -3,64 +3,64 @@
 import { useLanguage } from '@/hooks/use-language';
 import type { Transaction } from '@/types';
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
-import { AlertTriangle, CheckCircle2 } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, Loader2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useState, useEffect } from 'react';
-
-const mockTransactions: Transaction[] = [
-  {
-    id: 'txn_1',
-    amount: 500,
-    recipient: 'Grocery Store',
-    date: new Date(Date.now() - 1 * 24 * 60 * 60 * 1000),
-    status: 'completed',
-    isFraudulent: false,
-  },
-  {
-    id: 'txn_2',
-    amount: 2500,
-    recipient: 'Unknown Link',
-    date: new Date(Date.now() - 2 * 24 * 60 * 60 * 1000),
-    status: 'flagged',
-    isFraudulent: true,
-    fraudReason: 'Transaction matches patterns of known phishing scams.',
-  },
-  {
-    id: 'txn_3',
-    amount: 150,
-    recipient: 'Coffee Shop',
-    date: new Date(Date.now() - 3 * 24 * 60 * 60 * 1000),
-    status: 'completed',
-    isFraudulent: false,
-  },
-    {
-    id: 'txn_4',
-    amount: 320,
-    recipient: 'Electricity Bill',
-    date: new Date(Date.now() - 5 * 24 * 60 * 60 * 1000),
-    status: 'completed',
-    isFraudulent: false,
-  },
-  {
-    id: 'txn_5',
-    amount: 8000,
-    recipient: 'Urgent Request',
-    date: new Date(Date.now() - 7 * 24 * 60 * 60 * 1000),
-    status: 'flagged',
-    isFraudulent: true,
-    fraudReason: 'Unusual high-value transaction to a new recipient.',
-  },
-];
+import { collection, query, where, orderBy, getDocs, Timestamp } from 'firebase/firestore';
+import { db } from '@/lib/firebase';
+import { useAuth } from '@/hooks/use-auth';
 
 export default function TransactionList() {
   const { t } = useLanguage();
+  const { user, loading: authLoading } = useAuth();
   const [transactions, setTransactions] = useState<Transaction[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  const fetchTransactions = async () => {
+    if (!user) {
+        setLoading(false);
+        return;
+    };
+    setLoading(true);
+    try {
+      const q = query(
+        collection(db, 'transactions'),
+        where('userId', '==', user.uid),
+        orderBy('date', 'desc')
+      );
+      const querySnapshot = await getDocs(q);
+      const fetchedTxns: Transaction[] = [];
+      querySnapshot.forEach((doc) => {
+        const data = doc.data();
+        fetchedTxns.push({
+          id: doc.id,
+          ...data,
+          date: (data.date as Timestamp).toDate(),
+        } as Transaction);
+      });
+      setTransactions(fetchedTxns);
+    } catch (error) {
+      console.error("Error fetching transactions: ", error);
+    } finally {
+      setLoading(false);
+    }
+  };
 
   useEffect(() => {
-    const storedTxns = JSON.parse(sessionStorage.getItem('upay-transactions') || '[]').map((tx:any) => ({...tx, date: new Date(tx.date)}));
-    const allTxns = [...storedTxns, ...mockTransactions].sort((a,b) => b.date.getTime() - a.date.getTime());
-    setTransactions(allTxns);
-  }, []);
+    if (!authLoading) {
+        fetchTransactions();
+    }
+    
+    const handleStorageUpdate = () => {
+        fetchTransactions();
+    }
+
+    window.addEventListener('transactions-updated', handleStorageUpdate);
+
+    return () => {
+        window.removeEventListener('transactions-updated', handleStorageUpdate);
+    }
+  }, [user, authLoading]);
 
   return (
     <Card>
@@ -70,7 +70,11 @@ export default function TransactionList() {
         </CardTitle>
       </CardHeader>
       <CardContent>
-        {transactions.length > 0 ? (
+        {authLoading || loading ? (
+             <div className="flex items-center justify-center p-8">
+                <Loader2 className="h-8 w-8 animate-spin text-primary" />
+             </div>
+        ) : transactions.length > 0 ? (
           <div className="space-y-4">
             {transactions.map((tx) => (
               <div

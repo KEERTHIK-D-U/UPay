@@ -4,7 +4,9 @@ import {
   simulateFraudDetection,
   type FraudDetectionInput,
 } from '@/ai/flows/fraud-detection-simulation';
+import { db } from '@/lib/firebase';
 import type { Transaction } from '@/types';
+import { addDoc, collection, serverTimestamp } from 'firebase/firestore';
 import { z } from 'zod';
 
 const PaymentSchema = z.object({
@@ -15,6 +17,7 @@ const PaymentSchema = z.object({
     .min(1, 'Amount must be at least ₹1'),
   userLocation: z.string().optional().default('Mumbai, India'),
   recipientAccountAge: z.coerce.number().optional().default(Math.floor(Math.random() * 1000)),
+  userId: z.string().min(1, 'User ID is required'),
 });
 
 export type PaymentState = {
@@ -39,7 +42,7 @@ export async function processPayment(
       };
     }
 
-    const { amount, recipient, userLocation, recipientAccountAge } = validatedFields.data;
+    const { amount, recipient, userLocation, recipientAccountAge, userId } = validatedFields.data;
 
     const fraudInput: FraudDetectionInput = {
       transactionAmount: amount,
@@ -50,24 +53,47 @@ export async function processPayment(
 
     const fraudResult = await simulateFraudDetection(fraudInput);
 
-    // In a real app, you would save this transaction to Firestore
-    const newTransaction: Transaction = {
-      id: `txn_${Date.now()}`,
+    const newTransaction: Omit<Transaction, 'id' | 'date'> = {
       amount,
       recipient,
-      date: new Date(),
       status: fraudResult.isFraudulent ? 'flagged' : 'completed',
       isFraudulent: fraudResult.isFraudulent,
       fraudReason: fraudResult.fraudReason,
+      userId: userId,
     };
+
+    if (!fraudResult.isFraudulent) {
+      const docRef = await addDoc(collection(db, 'transactions'), {
+        ...newTransaction,
+        date: serverTimestamp(),
+      });
+      
+      const transactionForState: Transaction = {
+          ...newTransaction,
+          id: docRef.id,
+          date: new Date(),
+      }
+       return {
+        transaction: transactionForState,
+        isFraudulent: fraudResult.isFraudulent,
+        fraudReason: fraudResult.fraudReason,
+      };
+    }
     
-    console.log("Transaction processed:", newTransaction);
+    // For fraudulent transactions, we just return the state without saving to DB
+    // Or we could save it with a 'pending_review' status
+    const transactionForState: Transaction = {
+        ...newTransaction,
+        id: `txn_${Date.now()}`,
+        date: new Date(),
+    }
     
     return {
-      transaction: newTransaction,
+      transaction: transactionForState,
       isFraudulent: fraudResult.isFraudulent,
       fraudReason: fraudResult.fraudReason,
     };
+
   } catch (e) {
     console.error(e);
     return {

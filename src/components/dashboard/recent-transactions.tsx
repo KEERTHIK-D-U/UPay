@@ -3,62 +3,90 @@
 import Link from 'next/link';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { AlertTriangle, CheckCircle2, MoreHorizontal } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, Loader2 } from 'lucide-react';
 import type { Transaction } from '@/types';
 import { useLanguage } from '@/hooks/use-language';
 import { cn } from '@/lib/utils';
 import { useState, useEffect } from 'react';
+import { collection, query, where, orderBy, limit, getDocs, Timestamp } from 'firebase/firestore';
+import { db } from '@/lib/firebase';
+import { useAuth } from '@/hooks/use-auth';
 
-const mockTransactions: Transaction[] = [
-  {
-    id: 'txn_1',
-    amount: 500,
-    recipient: 'Grocery Store',
-    date: new Date(Date.now() - 1 * 24 * 60 * 60 * 1000),
-    status: 'completed',
-    isFraudulent: false,
-  },
-  {
-    id: 'txn_2',
-    amount: 2500,
-    recipient: 'Unknown Link',
-    date: new Date(Date.now() - 2 * 24 * 60 * 60 * 1000),
-    status: 'flagged',
-    isFraudulent: true,
-    fraudReason: 'Transaction matches patterns of known phishing scams.',
-  },
-  {
-    id: 'txn_3',
-    amount: 150,
-    recipient: 'Coffee Shop',
-    date: new Date(Date.now() - 3 * 24 * 60 * 60 * 1000),
-    status: 'completed',
-    isFraudulent: false,
-  },
-];
 
 export default function RecentTransactions() {
   const { t } = useLanguage();
+  const { user, loading: authLoading } = useAuth();
   const [transactions, setTransactions] = useState<Transaction[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  const fetchTransactions = async () => {
+    if (!user) {
+      setLoading(false);
+      return;
+    };
+    setLoading(true);
+    try {
+      const q = query(
+        collection(db, 'transactions'),
+        where('userId', '==', user.uid),
+        orderBy('date', 'desc'),
+        limit(3)
+      );
+      const querySnapshot = await getDocs(q);
+      const fetchedTxns: Transaction[] = [];
+      querySnapshot.forEach((doc) => {
+        const data = doc.data();
+        fetchedTxns.push({
+          id: doc.id,
+          ...data,
+          date: (data.date as Timestamp).toDate(),
+        } as Transaction);
+      });
+      setTransactions(fetchedTxns);
+    } catch (error) {
+      console.error("Error fetching transactions: ", error);
+    } finally {
+      setLoading(false);
+    }
+  };
 
   useEffect(() => {
-    // In a real app, you would fetch this from Firestore.
-    // For now, we use mock data and add transactions from session storage.
-    const storedTxns = JSON.parse(sessionStorage.getItem('upay-transactions') || '[]');
-    const allTxns = [...storedTxns, ...mockTransactions].sort((a,b) => new Date(b.date).getTime() - new Date(a.date).getTime());
-    setTransactions(allTxns.slice(0, 3));
-  }, []);
+    if (!authLoading) {
+      fetchTransactions();
+    }
+
+    const handleStorageUpdate = () => {
+        fetchTransactions();
+    }
+
+    window.addEventListener('transactions-updated', handleStorageUpdate);
+
+    return () => {
+        window.removeEventListener('transactions-updated', handleStorageUpdate);
+    }
+
+  }, [user, authLoading]);
+
+  if (authLoading || loading) {
+    return (
+       <div className="flex items-center justify-center p-8">
+          <Loader2 className="h-8 w-8 animate-spin text-primary" />
+       </div>
+    )
+  }
 
   if (transactions.length === 0) {
     return (
-      <Card>
-        <CardHeader>
-          <CardTitle>{t('recentTransactions')}</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <p className="text-muted-foreground">{t('noTransactions')}</p>
-        </CardContent>
-      </Card>
+      <div>
+        <div className="flex items-center justify-between mb-4">
+            <h2 className="text-lg font-semibold font-headline">{t('recentTransactions')}</h2>
+        </div>
+        <Card>
+          <CardContent className="pt-6">
+            <p className="text-muted-foreground">{t('noTransactions')}</p>
+          </CardContent>
+        </Card>
+      </div>
     );
   }
 
